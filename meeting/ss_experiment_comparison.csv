@@ -1,0 +1,7 @@
+run_id,strategy,schedule,status,metric_protocol,epochs_or_checkpoints,best_epoch,ss_probability_at_best,best_or_observed_cer,eos_reached_rate,avg_prediction_length,insertions,interpretation
+ss_full_1.0_legacy,Full scheduled sampling,Linear 0 to 1.0,Completed,Legacy nonstandard CER plus constrained decoding,96,11,0.47368421052631576,0.7813831099492947,,,,Historical only; requires corrected re-evaluation
+ss_max0.76_legacy,Capped scheduled sampling,Linear 0 to 0.76,Completed,Legacy nonstandard CER plus constrained decoding,36,18,0.7578947368421053,0.7822321595449216,,,,Historical only; requires corrected re-evaluation
+ss_fixed0.4737_legacy,Fixed scheduled sampling,Fixed 0.4737 from start,Completed,Legacy nonstandard CER plus constrained decoding,96,23,0.47368421052631576,0.7982254846445843,,,,Historical only; did not reproduce full-ramp result
+ss_ramp0.4737_corrected,Capped scheduled sampling,Warmup then linear 0 to 0.4737 and hold,In progress,Correct corpus CER plus standard greedy decoding,2 checkpoints available,1,0.0,2.7684,0.0,50.0,13266,Preliminary epoch 1; insertion and EOS failure dominate
+teacher_forcing_corrected,Teacher-forcing baseline,Fixed 0,Required,Correct corpus CER plus standard greedy decoding,,,,,,,,Needed for final comparison
+ss_full_1.0_corrected,Full scheduled sampling,Linear 0 to 1.0,Required re-evaluation,Correct corpus CER plus standard greedy decoding,,,,,,,,Evaluate existing best checkpoint with corrected evaluator

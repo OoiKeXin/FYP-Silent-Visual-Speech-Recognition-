@@ -43,3 +43,10 @@ dataset/
 
 # HuggingFace / transformers cache (optional but useful)
 .cache/
+.env
+.vscode/
+references/papers/Week0/_extracted_text/
+
+.env
+.vscode/
+references/papers/Week0/_extracted_text/

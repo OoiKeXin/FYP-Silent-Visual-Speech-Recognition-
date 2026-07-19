@@ -1,0 +1,1016 @@
+
+
+--- PAGE 1 ---
+1
+LipFormer: Learning to Lipread Unseen Speakers
+based on Visual-Landmark Transformers
+Feng Xue, Yu Li, Deyin Liu, Yincen Xie, Lin Wu, Senior Member, IEEE, Richang Hong*, Senior
+Member, IEEE
+Abstract—Lipreading refers to understanding and further
+translating the speech of a speaker in the video into natural lan-
+guage. State-of-the-art lipreading methods excel in interpreting
+overlap speakers, i.e., speakers appear in both training and infer-
+ence sets. However, generalizing these methods tounseen speakers
+incurs catastrophic performance degradation due to the limited
+number of speakers in training bank and the evident visual
+variations caused by the shape/color of lips for different speakers.
+Therefore, merely depending on the visible changes of lips tends
+to cause model overﬁtting. To address this problem, we propose
+to use multi-modal features across visual and landmarks, which
+can describe the lip motion irrespective to the speaker identities.
+Then, we develop a sentence-level lipreading framework based
+on visual-landmark transformers, namely LipFormer. Speciﬁcally,
+LipFormer consists of a lip motion stream, a facial landmark
+stream, and a cross-modal fusion. The embeddings from the
+two streams are produced by self-attention, which are fed to
+the cross-attention module to achieve the alignment between
+visuals and landmarks. Finally, the resulting fused features can be
+decoded to output texts by a cascade seq2seq model. Experiments
+demonstrate that our method can effectively enhance the model
+generalization to unseen speakers.
+Index Terms—Lipreading, Landmarks, Transformer, Lip mo-
+tion.
+I. I NTRODUCTION
+L
+IPREADING is the inference on the speech of a speaker
+from a video clip, which could be presented with/without
+audial signals [1]–[3]. Lipreading offers an effective way to
+infer text, alternative to speech recognition, which renders im-
+plausible in disturbing circumstances, e.g, unknown speakers
+in the wild. Besides, lipreading shows enormous values to real-
+world applications, such as silent-movie processing and silent
+conversations [4]–[6].
+Beneﬁted by deep learning, lipreading has also witnessed
+its remarkable progression, which has demonstrated its trend
+to even surpass experienced subject experts. Early efforts are
+made to perform lipreading only at word-level [7], [8]. How-
+ever, such lipreading method only corresponds to one word at
+each time. Compared to word-level lipreading, sentence-level
+lipreading [9]–[13] is more accurate in sentence prediction by
+predicting the texts depending on the contextual priors. For
+example, Assael et.al [14] proposed LipNet, which combines
+VGG [15], LSTM [16], and CTC [17], and thus achieved
+an accuracy of 95.2 on the GRID dataset [18]. In [19], the
+authors developed an approach based on attribute learning and
+F. Xue, Y . Li, Y . Xie, L. Wu, R. Hong are Hefei University of Technology,
+China. D. Liu is with Anhui University, China
+Corresponding author: Richang Hong
+The pronunciation habits 
+are different
+Speaker-1 Speaker-2
+The shape/color of lips 
+are different
+Visual clues
+Two speakers say the same word
+The shape of lip landmark 
+is similar
+Landmark clues
+Lip movement is similar 
+when pronouncing
+Fig. 1. The visual variations of lip motion can easily cause the overﬁtting
+of a lipreading model by associating spurious correlation between motion and
+texts. In this paper, we propose to use landmarks to calibrate the cross-modal
+association.
+contrast learning, which greatly improved the performance of
+lipreading. However, the majority of current lipreading models
+are only trained and tested on publicly available datasets,
+which are limited in their training sample size and number
+of speakers. Moreover, the performance improvement of these
+methods are incremental to unseen speakers as they are mainly
+developed in the case of overlap speakers. (i.e., the test speaker
+has ever appeared in the training set). We hypothesize that
+these methods describe the lip motion using visual clues,
+however, if the model is only trained with visual lip motion, it
+will cause the overﬁtting due to the visual variations caused by
+the shape/color of lips and pronunciation habit of a particular
+speaker. As a consequence, this hampers the generalization
+ability of the model. For example, as shown in Figure 1, being
+overﬁtted to the visual variations e.g., the lip shape, the model
+translates into different texts even when two speakers say the
+same word. Therefore, developing a lipreading method simply
+using lip motion may slump the translation accuracy especially
+in unseen speakers. In real-life applications, a lipreading
+system is often required to make lip-to-text predictions for new
+faces, which may not be observed in the training bank. Also,
+learning a model with good generalization ability to unseen
+speaks is paramount to downstream applications.
+Given limited access to the number of samples and speaker
+arXiv:2302.02141v1  [cs.CV]  4 Feb 2023
+
+
+--- PAGE 2 ---
+2
+…
+ni
+Feed forward
+LipFormer Encoder
+Character Seq2Seq
+Pinyin Seq2Seq
+Landmark feature extractionVisual feature extraction
+Self-attentionSelf-attention
+Cross-attentionCross-attention Feature 
+alignment
+…
+ni hao
+你 好
+Fig. 2. The proposed LipFormer is an end-to-end two-stream architecture built upon a visual branch and a landmark branch. The input to the visual branch is
+a sequence of lip images. The input to the landmark branch is a 340-dimensional vector extracted from speaker frame. The embeddings from the two streams
+are forwarded to a cross-attention module to achieve the alignment, which allows for the cross-modal fusion. The resulting fused features can be decoded to
+output texts by a cascaded seq2seq model. Deﬁnitions of notations can be seen in Table I.
+identities, we aim to enhance the model in lipreading by
+calibrating the association between motion and texts via cor-
+rective alignment, such that the model can generalize to unseen
+speakers. In this paper, we explore to use landmarks as a
+corrective offset to achieve the true underlying association
+between lip motion and sentences for lipreading. In [20], the
+author proposed to learn object structural representations by
+using landmarks as a complementary feature to the pretrained
+deep representation in recognizing visual attributes. In [21],
+the authors proposed to extract facial geometric features by
+using landmarks, and both geometric and texture-based fea-
+tures can be used to improve the accuracy of facial expression
+recognition. Such a method can also help the model generalize
+to new faces, which are out of the training set. Inspired
+by those approaches, in this paper, we propose to introduce
+landmark features independent to the visual appearance of lips,
+and thus can eliminate the visual variations between speakers.
+In fact, landmarks encode positional priors of the speaker’s
+face and lips (i.e., lip and facial landmarks). The motion
+trajectory encoded by those landmarks effectively describes
+lip motion irrespective to speakers. And the learned landmark
+embedding is less inﬂuenced by the visual variations. It shows
+potential to better the generalization of a lipreading model to
+the unseen speakers in inference.
+In this paper, we aim to improve the generalization of a
+lipreading model in recognizing unseen speakers. To achieve
+this goal, we propose a sentence-level lipreading framework
+based on visual-landmark transformers, dubbed LipFormer.
+Speciﬁcally, we describe the lip motion with features from two
+modalities: visual features and landmarks. The visual features
+are extracted from lip regions for each speaker at frame level,
+and then self-attended to be discriminative. However, encoding
+the lip motions only using visual information can easily lead to
+over-ﬁtting, owing to the strong bias towards visual variations
+caused by the shape/color of a speaker’s lips. To this end, we
+propose to use landmarks extracted from face and lips as mo-
+tion trajectory to eliminate such variations. Then, we employ
+the cross-attention to align and fuse such cross-modal features.
+The cross-attention of transformer can effectively learn the
+correspondence between the visual and landmark embeddings,
+so as to improve the joint representations for cross-modal
+fusion. Finally, we employ a cascaded sequence-to-sequence
+(seq2seq) to decode the fused features and generate the texts.
+The main contributions of this paper are summarised below:
+1) We propose a sentence-level lipreading framework based
+on visual-landmark transformers, which introduces corrective
+landmarks to minimize the biased visual variations, making
+the model generalize to unseen speakers.
+2) The proposed model uses cross-modal features to de-
+scribe lip motion, and a cross-attention is adopted to achieve
+the alignment between visuals and landmarks, which promotes
+the fusion of heterogeneous features and further improves the
+
+
+--- PAGE 3 ---
+3
+generalization of the model.
+3) Extensive experiments are conducted on benchmark
+datasets to demonstrate the effectiveness of the proposed
+method in interpreting unseen speakers and a SOTA perfor-
+mance is achieved.
+TABLE I
+NOTATIONS AND DEFINITIONS .
+Symbol Deﬁnition
+f v
+T , f m
+T visual feature, landmark feature
+f vm visual-landmark embedding sequence
+f p pinyin embedding sequence
+GRUe The subscript e indicates the encoder
+GRUd The subscript d indicates the decoder
+GRU vm
+e GRU unit in visual-landmark encoder
+GRU p
+e , GRU p
+d GRU unit in pinyin encoder and pinyin decoder
+GRU c
+d GRU unit in character decoder
+hvm
+e , hp
+e visual-landmark encoder output, pinyin encoder output
+cvm
+p , cp
+c , cvm
+c context vector calculated by the attention
+II. R ELATED WORK
+In this section, we brieﬂy review the lipreading methods,
+which can be categorized into two lines: conventional methods
+and deep learning-based lipreading methods.
+A. Traditional lipreading methods
+1) Pixel-based methods. They assumes that all pixels in
+the lip region contain vision-related information, and uses
+the pixel value of the lip region as the original features.
+The features are reduced in different ways to obtain expres-
+sive features. For example, Potamianos et al. [22] proposed
+HiLDA, which is widely used as a visual feature extractor in
+speech recognition tasks. Lucey et al. [23] further considered
+local features based on this, the author extracted local features
+of image patch, fusing global features with local features to
+further improve recognition accuracy. Tim et al. [24] normalize
+and concatenate the AAM features of consecutive frames
+to extract spatio-temporal features by linear transformation.
+2) Shape-based methods. They extract features based on the
+shape of the lip region (lips, chin, etc.). For example, Papcun
+et al. [25] used articulatory features (AFs) for lipreading, but
+since this kind of features is too simple to distinguish similar
+word, it is generally applied to small-scale recognition tasks.
+Chan [26] combined geometric features with PCA features
+of the lip as visual features. Luettin et al. [27] applied
+the ASM model to lipreading, generating features from the
+coordinates of several key points. However, the shape-based
+model assumes that most of the information related to visual is
+on the contour represented by feature points, which inevitably
+leads to information loss.
+Beneﬁted by deep learning, lipreading has also witnessed its
+remarkable progression. Compared with traditional methods,
+deep learning-based methods has powerful feature learning
+capability. The deep learning method avoids the complex hand-
+crafted feature extraction process, and the performance of its
+model can be further enhanced with large-scale data.
+B. Deep learning-based lipreading methods
+Lipreading can be carried out at word-level and sentence-
+level lipreading. Early efforts are made to perform lipreading
+only at word-level, such lipreading video only corresponds to
+one word and had a small range of applications. For example,
+Chung [28] designed two CNN structures, i.e., early fusion
+and multiple towers, which can be combined for an all-once
+word-level translation from a sequence of lip motion. Petridis
+et al [7] proposed an end-to-end audio-visual model based on
+residual networks and BiGRU, which simultaneously learns to
+extract features directly from the image and audio. Stafylakis
+et al [8] combined 3D-CNN and 2D-CNN to extract visual
+features and obtained higher accuracy on the LRW dataset.
+In this paper, we focus on sentence-level lipreading. Com-
+pared to word-level lipreading, sentence-level lipreading is
+more accurate, since it predicts the texts depending on the con-
+textual priors. The LipNet [14] is the ﬁrst end-to-end sentence-
+level lipreading, which consists of 3DCNN, BiGRU, and CTC.
+LipNet achieves 95.2% accuracy on the GRID dataset. In [29]–
+[31], the model structure is similar to LipNet. However, CTC
+loss has conditional independence, i.e., each output unit is
+individually predicting the probability of a label. Therefore,
+CTC loss will focus on local information of adjacent frames,
+which is not suitable for predicting labels that require con-
+textual information to discriminate. Considering the problems
+incurred by CTC loss, Xu et al. [12] proposed LCANet,
+which stacks two layers of Highway networks in 3DCNN.
+This can highly improve the quality of the extracted features.
+They essentially used attention mechanism to overcome the
+shortcomings of conditional independence assumption in CTC.
+The following work [19] improves the performance of the
+lipreading model by introducing attribute learning and contrast
+learning into the sentence-level lipreading pipeline.
+Other lipreading methods are based on the seq2seq model.
+The most representative model is W AS [32], which uses a
+5-layer 2DCNN and LSTM to extract visual features and
+auditory features. These features are fed to the seq2seq mod-
+ule to generate texts. Zhao [11] proposed CSSMCM, which
+combines factors such as pinyin and tones to help predict
+Chinese characters based on visual information. In [1], the
+authors proposed a knowledge distillation method that uses a
+speech recognition pre-trained model as a teacher model to
+optimize a lipreading model as a student model, improving
+the accuracy of lipreading.
+Due to the excellent performance of Transformer, Zhou et
+al. [33] apply transformer to speech recognition. Ma et al.
+[34] apply the transformer to lipreading, and thus proposed
+the CTCH-LipNet, which ﬁrst used 3DCNN to extract visual
+features, and then a cascaded architecture that consists of two
+transformers to predict pinyin and Chinese characters. Ma et
+al. [35] use both video and audio as input, and the transformer
+decodes the features into texts.
+However, most existing lipreading methods use overlap
+speakers by default in experimental evaluation. This is prone to
+be overﬁtting to overlap speakers in the training set, while per-
+form poorly to the unseen speakers. In this paper, we propose a
+sentence-level lipreading framework based on visual-landmark
+
+
+--- PAGE 4 ---
+4
+(b)
+3DConv
+…
+…
+(a)
+Bi-GRU
+Bi-GRU
+Sigmoid
+MaxPool AvgPool
+Shared MLP
+…
+Attention Map 
+…
+Feature construction
+Landmarks
+Face detection
+Fig. 3. The two-stream architecture with a visual branch (a) and a landmark
+branch (b). Given the input as a sequence of lip regions, we use 3DCNN
+combined with channel attention to extract the features, followed by Bi-GRU
+to encode temporal orders. The input to the landmark branch is the landmark
+embedding: the difference of the angle matrix between adjacent frames. The
+angle matrix is calculated between 20 landmarks of the lip and 17 landmarks
+of the face contour for each frame and encoded as a 340-dimensional vector.
+transformers that generalize the model to unseen speakers, thus
+solving the lipreading problem of unseen speakers.
+III. T HE METHOD
+The architecture of our proposed LipFormer is shown in
+Fig 2, which consists of four modules: 1) a visual stream that
+extracts visual features of lip regions; 2) a landmark stream
+that encodes the trajectory of lip/facial movement of a speaker
+across the sequence; 3) a cross-modal fusion that learns the
+alignment between visuals and landmarks; and 4) a cascades
+seq2seq model for mapping fused features to texts.
+A. Visual Embedding
+For each video clip, we ﬁrst extracted the face image in
+each frame by using the DLib face detector, and then apply an
+afﬁne transformation to each face image to obtain the mouth-
+centered cropping with 160 × 80 pixel as the lip region. For a
+video clip with T frames, we can have a lip region sequence
+{Ti}, where Ii is the frame of the ith step ( i = 1, . . . , T). We
+ﬁrst learn the per-frame feature embedding by applying the
+3D convolution [36], followed by a ReLu layer and a max-
+pooling layer. During training, dropout regularization is used
+along with the 3DCNN to alleviate the saturation problem.
+The visual features extracted by 3DCNN contain a lot of
+irrelevant information, such as the shape of lip, pronunciation
+habits of different speakers, etc. That information largely
+affects the accuracy of text generated by the decoder. In
+this paper, we combine 3DCNN with channel attention. The
+channel attention mechanism can learns the weights of each
+channel and improves the performance of useful visual features
+by suppressing irrelevant features. The obtained feature vector
+for each frame is denoted by f v
+i .
+To aggregate the spatial grids, two different spatial context
+descriptors are generated from the input feature map by
+using average pooling and maximum pooling, and these two
+outputs are fed into a shared network MLP to generate the
+channel attention map. Multiply the attention map and the
+input features to focus on important features. The structure
+of the visual branch is shown in Fig.3 (a).
+Limited by the size of convolution kernel, CNN can only
+extract short-term spatio-temporal visual features. The bi-
+directional GRU [37], [38] is applied to extract the long-term
+features:
+[sv
+i , ov
+i ] = GRU (f v
+i , sv
+i−1), (1)
+where sv
+i , ov
+i are the hidden vector and output vector of the
+GRU, respectively.
+B. Landmark Embeddings
+Merely depending on the visual appearance will lead to
+inferior performance for lipreading. A primary reason is that
+lip motion has a signiﬁcant visual variation caused by the
+very different shape and color of the lip or a particular
+pronunciation habit of a speaker. To eliminate the visual
+variations, we propose taking the landmarks as another feature
+embedding. The landmark embedding will be less inﬂuenced
+by the lip appearance and has better generalization ability to
+the unseen speakers during the training. The distribution of the
+68 facial landmarks is shown in Fig. 3(b), among which there
+are 20 landmarks for lip, 17 landmarks for facial contour, and
+31 landmarks for eyes, eyebrows, and noses. The structure of
+the landmark branch is shown in Fig. 3 (b).
+More speciﬁcally, we utilize both lip landmarks and facial
+contour landmarks to construct the landmark embedding for
+lipreading. The change of facial contour position is found to
+be the most obvious with the lip motion. The motion trajectory
+between facial landmarks effectively describes lip motion. The
+features are constructed as follows: 1) We ﬁrst calculate the
+angle between 20 landmarks of the lip and 17 landmarks of the
+face contour for each frame, i.e. the cosine, to obtain the angle
+matrix of (1,340); 2) We then compute the difference angle
+matrix for two adjacent frames to represent the motion change
+of landmarks. 3) For the T-frame, the (B,T,340) angle matrix
+is obtained as the input to the landmark branch. The matrix
+difference is the per-frame landmark embedding, denoted by
+f m
+i for the ith frame. Given {f m
+1 , f m
+i , ...f m
+T} of all the T
+frames, we apply a bi-directional GRU to extract the long-
+term features so as to obtain the output feature sequence
+{sm
+1 , sm
+i , ...sm
+T}.
+C. Cross-Modal Fusion via Transformer
+The embeddings from the two streams are fed to the
+transformer. We use the transformer-encoder to achieve the
+cross-modal fusion. The encoder consists of an encoder layer,
+which is composed of three parts: a self-attention module, a
+cross-attention module, and a feed-forward network. The em-
+beddings from the two streams are produced by self-attention,
+
+
+--- PAGE 5 ---
+5
+which are fed to the cross-attention module to achieve the
+alignment between visuals and landmarks. Three matrices of
+query Q, key K, and value V as input to the self-attention,
+which are generated from the input sequence z. Self-attention
+module extracting global information to establish global long-
+term dependency of lip motion. Cross-attention takes the Q
+of the current modality (e.g., video) and the K/V obtained
+in the opposite modality (e.g., landmark) as input, for each
+visual feature embedding, different weights are assigned to
+each landmark feature embedding by cross-attention, and the
+matching of weights can achieve visual-landmark embedding
+alignment to achieve cross-modal feature fusion. The output
+of the attention module is:
+Attention = softmax
+( Qi(K i)T
+√
+d
+)
+· V i. (2)
+where d is the length of the embedding vector.
+The encoder layer is implemented as a feed-forward net-
+work, which contains two fully-connected layers with a ReLU
+non-linearity:
+F F N(x) = F C(ReLU (F C(x))). (3)
+D. Text Generation
+With the fused features as input, we feed them to a cascade
+sequence-to-sequence model. The seq2seq model is with an
+encoder-decoder structure, where both the encoder and de-
+coder are LSTM models (sometimes GRU models). Encoder-
+Decoder model can predict arbitrary sequence correspondence.
+In the Chinese dataset, there are fewer pinyin categories,
+making it easier to predict the pinyin. For this reason, we
+choose pinyin as a middle layer when predicting Chinese
+characters and use a cascaded seq2seq model to decode text.
+E. Pinyin Prediction
+With the fused features f vm as input, we feed them to a
+Pinyin seq2seq model to decode the f vm into pinyin. We refer
+to the encoder and decoder as visual-landmark encoder and
+pinyin decoder, in which the encoder processes the visual-
+landmark feature sequence, and the decoder predicts the pinyin
+sequence. The GRU of encoder calculating the hidden layer
+vector by inputting f vm as:
+(hvm
+e )i = GRU vm
+e ((hvm
+e )i−1, evm
+i ). (4)
+The decoder progressively computes the hidden layer vector
+(hp
+d)i based on the predicted result pi of the previous time step
+and the hidden state (hp
+d)i−1of the previous time step:
+(hp
+d)i = GRU p
+d ((hp
+d)i−1, E(pi)), (5)
+where the embedding function E(·) maps pi to its vector
+space. To further utilize the information contained in the input
+vector, we apply the attention module to compute the weights
+of all hidden layer vectors in the encoder to generate a context
+vector, that assists the decoder predicting the pinyin. The
+weights are calculated as:
+att = softmax(F C(tanh(F C(Concat((hp
+d)i), hp
+e)))). (6)
+Fig. 4. Static images from the CMLR dataset.
+Finally, the probability distribution of the current pinyin is
+calculated by splicing the GRU output and the context vector
+as:
+P (pi) = softmax(F C((hp
+d)i, hp
+e· att. (7)
+F . Character Prediction
+Similarly, With the pinyin sequence as input, we feed them
+to a character seq2seq model to translating pinyin to character,
+the computation process is similar to that of predicting pinyin
+sequences. First, the pinyin sequence is input to the pinyin
+encoder, and the GRU of the pinyin encoder calculating the
+hidden layer vector as:
+(hp
+e)i = GRU p
+e ((hp
+e)i−1, ep
+i ). (8)
+In addition, a dual attention mechanism is employed in the
+process of predicting characters in order to take both visual-
+landmark and pinyin information. The character decoder calcu-
+lates the context vector based on the visual-landmark encoder
+output and the pinyin encoder output, and then predicts the
+character:
+(hc
+d)i = GRU c
+d ((hc
+d)i−1, E(ci)). (9)
+cvm
+i = hvm
+e · att((hc
+d)i, hvm
+e )). (10)
+cp
+i = hp
+e· att((hc
+d)i, hp
+e)). (11)
+P (ci) = softmax(F C((hc
+d)i, cvm
+i , cp
+i ). (12)
+G. Loss Function
+To improve the prediction accuracy, the model ﬁrst predicts
+pinyin and then translating pinyin into Chinese characters. We
+jointly optimize the loss function of these two processes. The
+loss function deﬁned as:
+L = Lp + Lc, (13)
+where Lp = −∑N
+n=1logP (pn|x, p1, p2, ...pn−1), Lc =
+−∑N
+n=1logP (cn|x, c1, c2, ...cn−1)
+IV. E XPERIMENTS
+In this section, we validate the proposed method by conduct-
+ing extensive experiments on two benchmark datasets: CMLR
+[11] and GRID [18].
+
+
+--- PAGE 6 ---
+6
+Fig. 5. Static images from the GRID dataset.
+A. Dataset
+The Chinese Mandarin Lip Reading (CMLR) dataset [11]
+is the largest Chinese Mandarin sentence lipreading dataset
+(example images are shown in Fig 4). The whole dataset
+contains sequences recorded by 11 speakers. We split the
+dataset to form the training and test set with 9 speakers and
+2 speakers, respectively. Note the speakers are non-overlap
+in training and test. For experiments on overlap speakers, we
+divided the training, valid and test sets by following [11]. The
+CMLR division protocol is shown in Table II.
+TABLE II
+STATISTICS FOR THE CMLR DATASET.
+Set Speakers Sentences
+Unseen Train 9 81094
+Test 2 20978
+Overlap Train 11 71452
+Test 11 20418
+The GRID dataset [18] has 33 speakers recorded, and is a
+widely used dataset in lipreading (example images are shown
+in Fig 5). Each sentences consists of a sequence of verb +
+color + preposition + letter + number + adverb. e.g. ”bin
+blue at f ﬁve again”. To split the datasets into unseen and
+overlap speakers, we follow the setting as suggested in [14].
+The division protocol are provided in Table III.
+TABLE III
+STATISTICS FOR THE GRID DATASET.
+Set Speakers Sentences
+Unseen Train 29 28837
+Test 4 3986
+Overlap Train 33 24408
+Test 33 8415
+B. Evaluation Metrics
+To measure the performance of the proposed method and
+the baselines, we adopt the widely used evaluation metrics
+in Automatic Speech Recognition: Word Error Rate (WER)
+and Character Error Rate (CER). WER/CER is deﬁned as
+the minimum number of word/character operations (including
+substitution, deletion, and insertion operations), which are
+required to convert the predicted label into the ground truth,
+and then divided by the number of words/characters in the
+ground truth. The calculation is deﬁned as follows:
+W ER/CER = 100· S + D + I
+N , (14)
+Fig. 6. Examples of the mouth-centered crop.
+where S denotes the substitution, D represents the deletion,
+I denotes the insertion, and N is the number of words in the
+ground truth. Note that a smaller WER/CER indicates a higher
+prediction accuracy. In addition, the evaluation metric we use
+on the Chinese dataset CMLR is CER only, where CER means
+the Character Error Rate. The CER is calculated in the same
+way as WER, that is, each Chinese character is regarded as
+an English word.
+C. Implementation Details
+For each video clip, we ﬁrst extracted the face image in each
+frame using the DLib face detector [39]. The coordinates of the
+landmarks generated by the face detector are used as the input
+of the landmark branch. The afﬁne transformation is applied to
+each face image to obtain 160 × 80-pixel mouth-centered crop
+as the input to the visual branch. (see Fig 6). This experiment
+uses the Adam optimizer to optimize the parameters with an
+initial learning rate of 0.0003. When each training error did
+not improve within 4 epochs, the learning rate decreases by
+50%.
+D. Competitors
+We compared our method with several state-of-the-art meth-
+ods: LipNet [14], CSSMCM [11], CALLip [19], LCSNet [40]
+and W AS [32].
+LipNet: LipNet is the ﬁrst end-to-end sentence-level lipread-
+ing model that achieves an accuracy of 95.2 on the GRID
+dataset.
+CSSMCM: This model is speciﬁcally designed for Chinese
+lipreading, combining factors such as pinyin and tones to help
+predict Chinese characters.
+CALLip: CALLip improves the performance of the model
+by introducing attribute learning and contrast learning into
+the sentence-level lipreading pipeline, which using an attribute
+learning module to extract speaker identity features and elim-
+inate cross-speaker variations.
+LCSNet: This model extract features that are more relevant to
+the lip motion by the channel attention module and the selec-
+tive feature fusion module to improve recognition accuracy.
+W AS: This baseline uses video information to predict sen-
+tences by seq2seq model, and achieves advanced performance
+on the LRS dataset.
+E. Comparison with Competitors
+To prove the effectiveness of the proposed method, we
+ﬁrst compare it to SOTA competitors on the CMLR and
+
+
+--- PAGE 7 ---
+7
+TABLE IV
+PERFORMANCE COMPARISON WITH STATE -OF-THE -ARTS ON CMLR. -:
+RESULTS NOT AVAILABLE . BEST RESULTS ARE IN BOLDFACE .
+Methods Unseen Overlap
+LipNet 52.18 33.41
+W AS - 38.93
+CSSMCM 50.08 32.48
+CALLip - 31.18
+LCSNet 46.98 30.03
+LipFormer 43.18 27.79
+TABLE V
+PERFORMANCE COMPARISON WITH STATE -OF-THE ARTS ON GRID. B EST
+RESULTS ARE IN BOLDFACE .
+Methods Unseen Overlap
+LipNet 17.5 4.8
+W AS 14.6 3.0
+CALLip - 2.48
+LCSNet 11.6 2.3
+LipFormer 9.64 1.45
+GRID datasets. We empirically observed that the CTC loss
+could result in non-convergence during the training on the
+CMLR dataset. Hence, we replaced the CTC with the cascaded
+Seq2Seq module. We report the results for both the unseen
+and overlap speakers of two datasets. Experimental results are
+shown in Tables IV and V, respectively.
+Table IV shows that the LipFormer has a notable improve-
+ment over the state-of-the-art methods for unseen speakers.
+Comparing to LipNet, LipFormer uses landmarks to jointly
+describe the lip motion. The comparison results show that
+the adoption of multi-modal features is beneﬁcial to perfor-
+mance improvement. Compared with CSSMCM, the WER of
+LipFormer is further reduced by 6.9 %. One reason is that
+LipFormer learned more consistent features of lip motion with
+multi-modal features, so that the model is well-generalized
+to the unseen speakers. For the overlap speakers, LipFormer
+outperforms the SOTA methods on the CMLR dataset and
+achieves a character error rate of 27.79 %. It shows that
+LipFormer is well-suited to both unseen and overlap speakers.
+Table V shows the comparison results of different methods
+on the GRID dataset. Compared with LipNet, LipFormer can
+reduced the WER by 7.86 % for unseen speakers and WER
+by 3.35 % for overlap speakers. This afﬁrms that landmarks
+can help solving the generalisation problem. It can also be
+observed that LipFormer outperforms other methods for both
+unseen and overlap speakers, even thought these speakers are
+from different ethnics.
+F . Ablation study
+To verify that the landmark branch and transformer module
+can effectively improve the lipreading accuracy for unseen
+speakers, we decouple the LipFormer framework and tested
+them on the CMLR and GRID datasets. The experimental
+results are shown in Tables VI and VII, respectively. Fig 7
+and Fig 8 shows the WER curves of model variants on two
+datasets.
+TABLE VI
+PERFORMANCE OF LIPFORMER AND ITS VARIANTS ON CMLR. T HE
+FRONT -END STRUCTURE OF LIPFORMER IS
+VISUAL -ONLY+LANDMARK +T RANSFORMER . BEST RESULTS ARE IN
+BOLDFACE .
+# Methods Unseen Overlap
+1 Visual-only 48.14 29.15
+2 Visual-only+Landmark 43.48 28.0
+3 LipFormer 43.18 27.79
+TABLE VII
+PERFORMANCE OF LIPFORMER AND ITS VARIANTS ON GRID. B EST
+RESULTS ARE IN BOLDFACE .
+# Methods Unseen Overlap
+1 Visual-only 12.35 2.82
+2 Visual-only+Landmark 10.24 2.2
+3 LipFormer 9.64 1.45
+0 5 10 15 20 25
+epoch
+0.40
+0.45
+0.50
+0.55
+0.60
+0.65
+0.70
+0.75
+0.80WER
+Visual-only
+Visual-only+Landmark
+LipFormer
+(a)
+0 5 10 15 20 25
+epoch
+0.2
+0.3
+0.4
+0.5
+0.6
+0.7
+0.8WER
+Visual-only
+Visual-only+Landmark
+LipFormer (b)
+Fig. 7. Performance of model variants on CMLR dataset. (a) Unseen. (b)
+Overlap.
+0 5 10 15 20 25
+epoch
+0.1
+0.2
+0.3
+0.4
+0.5
+0.6
+0.7WER
+Visual-only
+Visual-only+Landmark
+LipFormer
+(a)
+0 5 10 15 20 25
+epoch
+0.1
+0.2
+0.3
+0.4
+0.5
+0.6
+0.7WER
+Visual-only
+Visual-only+Landmark
+LipFormer (b)
+Fig. 8. Performance of model variants on GRID dataset. (a) Unseen. (b)
+Overlap.
+The variants of our method, i.e., #1 and #2, which fuse
+the visual branch and landmark branch outperform that of the
+model with visual-only branch. Speciﬁcally, compared with
+visual-only model, for the unseen and overlap speakers, the
+WER of method #2 reduced by 4.66 % and 1.15 % on the
+CMLR dataset and reduced by 2.11 % and 0.62% on the GRID
+dataset, respectively. This demonstrates that landmark can
+normalizes the lip shapes of different speakers, eliminate the
+irrelevant visual variations, enhance the generalization ability
+of the model to unseen speakers. Comparing LipFormer with
+Method #2, experimental results show that the transformer
+module learns the correspondence between visual-landmark
+embedding to achieve fusion of cross-modal heterogeneous
+
+
+--- PAGE 8 ---
+8
+TABLE VIII
+PERFORMANCE OF MODELS WITH DIFFERENT EMBEDDING SIZES ON
+CMLR DATASET.
+# Methods Unseen Overlap
+1 256 43.61 28.34
+2 512 43.18 27.79
+3 1024 43.47 28.12
+features, further improve the performance of the model.
+G. Sensitivity to Hyper-parameter
+In this section, we conduct experiments on CMLR to
+investigate the effect of hyper-parameter in LipFormer on the
+model performance. The feature extractor encodes each time
+step as a feature embedding. To investigate the size of the
+feature embedding in the landmark branch affects the learning
+performance of the model, to this end, the size of embedding
+is controlled by controlling the number of output channels of
+the GRU in the landmark branch. Three different sizes are
+designed:256, 512, 1024.
+Table VIII summarize the performance of each model for
+different embedding sizes. In general, as the number of em-
+bedding increases, the performance of the model will be better.
+However, a too-large embedding size may cause overﬁtting of
+the model and the performance of the model may decrease
+instead of increasing. The optimal number of channels for the
+ﬁrst layer of GRU output is 512 on the CMLR dataset both
+for unseen speakers and overlap speakers.
+H. Case Study
+To qualitatively analyze the performance of the proposed
+model, this section evaluates a part of the predicted results.
+Table IX show some sentences generated by each variant
+model on the CMLR and GRID datasets, where the characters
+highlighted in red are incorrect.
+It can be seen from Table IX that there are some differences
+between the sentences generated by Visual-only model and the
+ground truth on the CMLR dataset, such as predicting” 人口”
+(which means population) as ” 中外”(which means Chinese-
+foreign), predicting ” 一些” (which means some) as ” 议程”
+(which means agenda) ,etc. This shows that the model trans-
+lates different texts when people say the same word due to
+the visual variations such as lip shape. Visual-only+Landmark
+model generates sentences that are closer to the ground truth,
+which indicates that landmark can increase the accuracy of
+different speakers when pronouncing the same sentence. The
+sentences generated by LipFormer are correct, This shows
+that Transformer can promote the fusion of cross modal
+information. On the GRID dataset, some letters are easy to
+predict errors, for example, ”f” is predicted to be ”s”. These
+errors are mainly caused by letters with similar pronunciations.
+I. Alignment Visualization
+Figure 9a and Figure 9b visualize the alignment between
+visuals and landmarks at 75 and 100 frames on the CMLR
+0 10 20 30 40 50 60 70
+visual frame
+0
+10
+20
+30
+40
+50
+60
+70landmark frame
+(a)
+0 20 40 60 80
+visual frame
+0
+20
+40
+60
+80landmark frame (b)
+Fig. 9. Illustration of the alignment of visual-landmark embedding on the
+CMLR dataset. Where the vertical axis represents the visual embedding and
+the horizontal axis represents the landmark embedding.
+dataset by the cross-attention module, respectively. Each row
+in the ﬁgure represents a visual modality, and each column
+represents a landmark modality. The highlighted area in the
+ﬁgure indicates the degree of alignment between the visual-
+landmark feature embedding during feature fusion.
+Figure 9 shows that in the process of feature fusion,
+cross-modal attention can learn the corresponding relationship
+between two modal feature embeddings, achieve the align-
+ment between visual-landmark embedding, the diagonal trend
+is obvious. When pronouncing the same word, attention is
+concentrated on the corresponding different modal frames.
+V. C ONCLUSION
+In this paper, we propose a cross-modal Transformer frame-
+work for sentence-level lipreading, which can generalize to
+unseen speakers by using landmarks as motion trajectories
+to calibre the visual variations. The model can level up the
+alignment of heterogeneous features by cross-modal fusion
+suggested by the cross-attention. Extensive experimental re-
+sults show that our framework can effectively generalize to
+unseen speakers. In future work, we put forward the relevance
+of this research in more challenging datasets, e.g., side-view
+speakers.
+REFERENCES
+[1] Y . Zhao, R. Xu, X. Wang, P. Hou, H. Tang, and M. Song, “Hearing lips:
+Improving lip reading by distilling speech recognizers,” 2019.
+[2] X. Zhang, H. Gong, X. Dai, F. Yang, N. Liu, and M. Liu, “Understanding
+pictograph with facial features: end-to-end sentence-level lip reading
+of chinese,” in Proceedings of the AAAI Conference on Artiﬁcial
+Intelligence, vol. 33, no. 01, 2019, pp. 9211–9218.
+[3] S. Hilder, R. W. Harvey, and B.-J. Theobald, “Comparison of human
+and machine-based lip-reading.” in AVSP, 2009, pp. 86–89.
+[4] J. O. Kim, W. Lee, J. Hwang, K. S. Baik, and C. H. Chung, “Lip print
+recognition for security systems by multi-resolution architecture,”Future
+Generation Computer Systems , vol. 20, no. 2, pp. 295–301, 2004.
+[5] O. K. Jin, W. Lee, J. Hwang, K. S. Baik, and C. H. Chung, “Lip print
+recognition for security systems by multi-resolution architecture,”Future
+Generation Computer Systems , vol. 20, no. 2, pp. 295–301, 2004.
+[6] B. Xu, C. Lu, Y . Guo, and J. Wang, “Discriminative multi-modality
+speech recognition,” 2020.
+[7] S. Petridis, T. Stafylakis, P. Ma, F. Cai, G. Tzimiropoulos, and M. Pantic,
+“End-to-end audiovisual speech recognition,” in 2018 IEEE interna-
+tional conference on acoustics, speech and signal processing (ICASSP) .
+IEEE, 2018, pp. 6548–6552.
+[8] T. Stafylakis and G. Tzimiropoulos, “Combining residual networks with
+lstms for lipreading,” arXiv preprint arXiv:1703.04105 , 2017.
+
+
+--- PAGE 9 ---
+9
+TABLE IX
+PREDICTION OF DIFFERENT MODELS ON CMLR AND GRID.
+Methods CMLR GRID
+Unseen Overlap Unseen Overlap
+Ground truth 人口较少名族发展规划 一些新做法取代了老传统 bin blue at f three please bin blue at d two soon
+Visual-only 中外较少名族发展模范 议程改进取代了措施 bin blue at s three please bin blue by d ﬁve soon
+Visual-only+Landmark 人口较少名族检查规划 一些新做法取代了老烧 bin blue at l three please bin blue at d two again
+LipFormer 人口较少名族发展规划 一些新做法取代了老传统 bin blue at f three please bin blue at d two soon
+[9] T. Zhang, L. He, X. Li, and G. Feng, “Efﬁcient end-to-end sentence-level
+lipreading with temporal convolutional networks,” Applied Sciences ,
+vol. 11, no. 15, p. 6975, 2021.
+[10] X. Zhao, S. Yang, S. Shan, and X. Chen, “Mutual information max-
+imization for effective lip reading,” in 2020 15th IEEE International
+Conference on Automatic Face and Gesture Recognition (FG 2020) .
+IEEE, 2020, pp. 420–427.
+[11] Y . Zhao, R. Xu, and M. Song, “A cascade sequence-to-sequence model
+for chinese mandarin lip reading,” in Proceedings of the ACM Multime-
+dia Asia, 2019, pp. 1–6.
+[12] K. Xu, D. Li, N. Cassimatis, and X. Wang, “Lcanet: End-to-end
+lipreading with cascaded attention-ctc,” in 2018 13th IEEE International
+Conference on Automatic Face & Gesture Recognition (FG 2018) .
+IEEE, 2018, pp. 548–555.
+[13] J. Liu, Y . Ren, Z. Zhao, C. Zhang, B. Huai, and J. Yuan, “Fastlr: Non-
+autoregressive lipreading model with integrate-and-ﬁre,” in Proceedings
+of the 28th ACM International Conference on Multimedia , 2020, pp.
+4328–4336.
+[14] Y . M. Assael, B. Shillingford, S. Whiteson, and N. De Freitas, “Lipnet:
+End-to-end sentence-level lipreading,” arXiv preprint arXiv:1611.01599,
+2016.
+[15] K. Chatﬁeld, K. Simonyan, A. Vedaldi, and A. Zisserman, “Return of
+the devil in the details: Delving deep into convolutional nets,” arXiv
+e-prints, 2014.
+[16] J. Chung, C. Gulcehre, K. H. Cho, and Y . Bengio, “Empirical evaluation
+of gated recurrent neural networks on sequence modeling,” Eprint Arxiv,
+2014.
+[17] A. Auvolat and T. Mesnard, “Connectionist temporal classiﬁcation:
+Labelling unsegmented sequences with recurrent neural networks,” 2006.
+[18] M. Cooke, J. Barker, S. Cunningham, and X. Shao, “An audio-visual
+corpus for speech perception and automatic speech recognition,” The
+Journal of the Acoustical Society of America , vol. 120, no. 5, pp. 2421–
+2424, 2006.
+[19] Y . Huang, X. Liang, and C. Fang, “Callip: Lipreading using contrastive
+and attribute learning,” in Proceedings of the 29th ACM International
+Conference on Multimedia , 2021, pp. 2492–2500.
+[20] Y . Zhang, Y . Guo, Y . Jin, Y . Luo, Z. He, and H. Lee, “Unsupervised dis-
+covery of object landmarks as structural representations,” in Proceedings
+of the IEEE Conference on Computer Vision and Pattern Recognition ,
+2018, pp. 2694–2703.
+[21] M. A. Haghpanah, E. Saeedizade, M. T. Masouleh, and A. Kalhor, “Real-
+time facial expression recognition using facial landmarks and neural
+networks,” in 2022 International Conference on Machine Vision and
+Image Processing (MVIP) . IEEE, 2022, pp. 1–7.
+[22] V . Estellers, M. Gurban, and J. P. Thiran, “On dynamic stream weight-
+ing for audio-visual speech recognition,” IEEE Transactions on Audio
+Speech and Language Processing , vol. 20, no. 4, pp. 1145–1157, 2012.
+[23] P. J. Lucey, G. Potamianos, and S. Sridharan, “Patch-based analysis of
+visual speech from multiple views,” in Proceedings of the International
+Conference on Auditory-Visual Speech Processing 2008 , 2008.
+[24] T. Sheerman-Chase, E.-J. Ong, and R. Bowden, “Cultural factors in
+the regression of non-verbal communication perception,” in 2011 IEEE
+international conference on computer vision workshops (ICCV work-
+shops). IEEE, 2011, pp. 1242–1249.
+[25] G. Papcun, J. Hochberg, T. R. Thomas, F. Laroche, and S. Levy,
+“Inferring articulation and recognizing gestures from acoustics with
+a neural network trained on x-ray microbeam data,” Journal of the
+Acoustical Society of America , vol. 92, no. 2 Pt 1, pp. 688–700, 1992.
+[26] M. T. Chan, “Hmm-based audio-visual speech recognition integrating
+geometric- and appearance-based visual features,” in IEEE Fourth Work-
+shop on Multimedia Signal Processing , 2001.
+[27] J. Luettin and N. A. Thacker, “Speechreading using probabilistic mod-
+els,” Computer Vision and Image Understanding , vol. 65, no. 2, pp.
+163–178, 1997.
+[28] J. S. Chung and A. Zisserman, “Lip reading in the wild,” in Computer
+Vision – ACCV 2016 , 2017, pp. 87–103.
+[29] I. Fung and B. Mak, “End-to-end low-resource lip-reading with maxout
+cnn and lstm,” 2018, pp. 2511–2515.
+[30] M. Wand and J. Schmidhuber, “Improving speaker-independent lipread-
+ing with domain-adversarial training,” 2017.
+[31] M. Wand, J. Schmidhuber, and N. T. Vu, “Investigations on end- to-end
+audiovisual fusion,” 2018.
+[32] J. Son Chung, A. Senior, O. Vinyals, and A. Zisserman, “Lip reading
+sentences in the wild,” in Proceedings of the IEEE conference on
+computer vision and pattern recognition , 2017, pp. 6447–6456.
+[33] S. Zhou, L. Dong, S. Xu, and B. Xu, “Syllable-based sequence-to-
+sequence speech recognition with the transformer in mandarin chinese,”
+arXiv preprint arXiv:1804.10752 , 2018.
+[34] S. Ma, S. Wang, and X. Lin, “A transformer-based model for sentence-
+level chinese mandarin lipreading,” in 2020 IEEE Fifth International
+Conference on Data Science in Cyberspace (DSC) , 2020.
+[35] P. Ma, S. Petridis, and M. Pantic, “Visual speech recognition for multiple
+languages in the wild,” 2022.
+[36] L. Wu, Y . Wang, L. Shao, and M. Wang, “3d personvlad: Learning deep
+global representations for video-based person re-identiﬁcation,” IEEE
+Transactions on Neural Networks and Learning Systems, vol. 30, no. 11,
+pp. 3347–3359, 2019.
+[37] L. Wu, Y . Wang, J. Gao, M. Wang, Z.-J. Zha, and D. Tao, “Deep co-
+attention based comparators for relative representation learning in person
+re-identiﬁcation,” IEEE Transactions on Neural Networks and Learning
+Systems, vol. 32, no. 2, pp. 722–735, 2021.
+[38] D. Chen, M. Wang, H. Chen, L. Wu, J. Qin, and W. Peng, “Cross-
+modal retrieval with heterogeneous graph embedding,” in Proceedings
+of the 30th ACM International Conference on Multimedia , 2022, pp.
+3291–3300.
+[39] A. Amodio, M. Ermidoro, D. Maggi, S. Formentin, and S. M. Savaresi,
+“Automatic detection of driver impairment based on pupillary light
+reﬂex,” IEEE transactions on intelligent transportation systems , vol. 20,
+no. 8, pp. 3038–3048, 2018.
+[40] F. xue, T. Yang, K. Liu, Z. Hong, M. Cao, D. Guo, and R. Hong,
+“Lcsnet: End-to-end lipreading with channel-aware feature selection,”
+ACM Transactions on Multimedia Computing, Communications, and
+Applications (TOMM), 2022.

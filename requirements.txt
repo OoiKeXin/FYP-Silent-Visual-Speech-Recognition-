@@ -8,6 +8,7 @@ numpy
 # Training/evaluation utilities
 tqdm
 editdistance
+python-Levenshtein
 pandas
 scikit-learn
 matplotlib
@@ -22,3 +23,5 @@ six >= 1.16.0
 
 # Optional inference/cropping backends
 mediapipe
+
+pypdf

@@ -1,0 +1,510 @@
+
+
+--- PAGE 1 ---
+The ASRU 2019 Mandarin-English Code-Switching Speech Recognition
+Challenge: Open Datasets, Tracks, Methods and Results
+Xian Shi1, Qiangze Feng2, Lei Xie1
+1Audio, Speech and Language Processing Group (ASLP@NPU), School of Computer Science,
+Northwestern Polytechnical University, Xi’an, China
+2Datatang (Beijing) Technology Co., LTD, Beijing, China
+xshi@npu-aslp.org, xiaoqiang@datatang.com, lxie@nwpu.edu.cn
+Abstract
+Code-switching (CS) is a common phenomenon and recog-
+nizing CS speech is challenging. But CS speech data is
+scarce and there’s no common testbed in relevant research.
+This paper describes the design and main outcomes of the
+ASRU 2019 Mandarin-English code-switching speech recog-
+nition challenge, which aims to improve the ASR perfor-
+mance in Mandarin-English code-switching situation. 500
+hours Mandarin speech data and 240 hours Mandarin-English
+intra-sentencial CS data are released to the participants. Three
+tracks were set for advancing the AM and LM part in traditional
+DNN-HMM ASR system, as well as exploring the E2E mod-
+els’ performance. The paper then presents an overview of the
+results and system performance in the three tracks. It turns out
+that traditional ASR system beneﬁts from pronunciation lexi-
+con, CS text generating and data augmentation. In E2E track,
+however, the results highlight the importance of using language
+identiﬁcation, building-up a rational set of modeling units and
+spec-augment. The other details in model training and method
+comparsion are discussed.
+Index Terms: automatic speech recognition, code-switching,
+end-to-end ASR
+1. Introduction
+Code-Switching (CS), the alternating use of more than one lan-
+guages inside a single utterance [1], is a special and complicated
+language phenomenon, which has become an important ﬁeld of
+both linguistics and ASR research. For instance, the Interspeech
+2020 workshop on speech technologies for code switching is a
+recent platform particularly focusing on CS related research. 1
+Code-switching has many varieties, and a classiﬁcation method
+based on mixed position is often used, which classiﬁes CS into
+two primary categories: inter-sentencial (switch happens at the
+sentence boundaries) and intra-sentencial (switch happens in
+the middle of a sentence).
+An ASR system usually contains the ability of modeling
+linguistic information and acoustic information at the same
+time. In CS situation however, language switching happens
+at unpredictable positions makes it difﬁcult to train a multilin-
+gual language model (LM) while the varied accent of non-native
+speakers and mixing of phonemes from different language bring
+difﬁculty to acoustic model (AM) training.
+Previous work has made continous progress in Code-
+switching area, and a variety of modeling methods are pro-
+posed, which can be roughly divided into three categories. The
+ﬁrst kind of optimization aims at modeling units, which turns
+1www.microsoft.com/en-us/research/event/workshop-on-speech-
+technologies-for-code-switching-2020
+out that both phone merging methods and new modeling units
+building methods [2,3] are helpful to code-switching ASR. The
+second kind of methods focus on the nerual network structure,
+making deep neural networks-hidden Markov model (DNN-
+HMM) based ASR system more competent for CS tasks by opti-
+mizing the neural network and training strategy [4,5]. The third
+kind of efforts is explored on End-to-End (E2E) speech recog-
+nition [6–9]. E2E ASR framework enables lexicon-free recog-
+nition, which is an important advantage over traditional hybrid
+system, especially for CS tasks. An encoder-decoder based CS
+ASR system was built by Hiroshi et al. [10]. Zhang et al. [11]
+built a bilingual Mandarin-English acoustic model by putting
+two separately pre-trained DFSMN-CTC-sMBR together. Li et
+al. [12] added a frame-level language identiﬁcation (LID) loss
+to bilingual CTC model, assisting CTC to distinguish the lan-
+guage ID of frames. Although those efforts have improved the
+performance of CS ASR, robust ASR system that supports ar-
+bitrary switching of languages still remains a challenging goal.
+This paper describes the design and outcomes of the ASRU
+2019 Mandarin-English Code-Switching Speech Recognition
+Challenge, a special event of IEEE Automatic Speech Recog-
+nition and Understanding Workshop (ASRU 2019).Actually,
+the difﬁculties discussed above also reveal one of the bottel-
+necks in CS ASR research: data insufﬁciency. Code-switching
+speech data is always scarce, only SEAME [13], a small set
+of 30 hours Mandarin-English speech data collected in Sin-
+gapore and Malaysia is released to the public. Besides, in
+Mandarin-English CS ASR, there is no common testbed and
+open datasets for method validation and model comparison, es-
+pecially in the area of fast development of data-hungry deep
+learning approaches. This challenge is especially designed for
+these reasons. Three speech datasets are released to partici-
+pants, 740 hours in total, and 240 hours of them are Mandarin-
+English CS data 2. A well-trained 3-gram CS language model
+in ARPA format is also provided. The participants are sup-
+posed to use the permitted data only to build CS ASR systems
+in three tracks: i) Traditional ASR system with identical ofﬁcial
+N-gram LM; ii) Traditional ASR system without LM limitation;
+iii) End-to-End ASR system. Totally 72 teams participated in
+the challenge. Participants have around 50 days to ﬁnish their
+system building and submit the recognition results.
+The rest of this paper is organized as below: Section 2 de-
+scribes detailed information of the datasets. In Section 3, rules,
+data using limitation of each track and results evaluation method
+are explained. Section 4 describes a overview of results submit-
+ted and advancing system building methods in all the tracks.
+Summary of the main ﬁndings in the challenge is in Section 5.
+2Exploring www.datatang.com/competition for more detail about
+datasets and the challenge.
+arXiv:2007.05916v1  [eess.AS]  12 Jul 2020
+
+
+--- PAGE 2 ---
+2. Open Source Datasets
+Code-switching speech data is always scarce, which hinders the
+research of CS ASR seriously. For this challenge, DataTang
+released 3 ASR datasets to participants. The basic information
+of the datasets is as below.
+Table 1: Basic information of the 3 released datasets
+Dataset Transcripts Type Dur/hours
+TrainM an Mandarin only 500
+TrainCS Intra-sen Mandarin-English CS 200
+DevCS Intra-sen Mandarin-English CS 40
+All the data are collected by smart phones in quiet rooms
+from various Android phones and iPhones. The speakers were
+from 30 provinces in China. 70% of the speakers were under 30
+years old, with no signiﬁcant difference in the number of male
+and female.
+The transcripts of data cover many common ﬁelds includ-
+ing entertainment, travel, daily life and social interaction. In
+TrainM an, each sentence has 10 Chinese characters in average.
+As for TrainCS and DevCS , each sentence has 8.6 Chinese char-
+acters and 1.6 English words in average. Most English words
+are nouns, personal names, song names and some adjectives.
+Besides, there are 6 kinds of symbols and tags for noise and En-
+glish abbreviation in TrainCS and DevCS transcripts. Several
+examples from the dataset are shown in Table .
+Table 2: Examples of CS transcription from the dataset
+1 CS transcription: 
+EN translation: 
+“我今天要去买一个 iPhone.” 
+“I’ll buy an iPhone Today.” 
+2 CS transcription: 
+EN translation: 
+“Jeff 是一个很 sensitive 的学生.” 
+“Jeff is such a sensitive student.” 
+ 
+3. Tracks Setting and Rules
+Traditional forced alignment based ASR system consists of two
+separately trained components: acoustic model and language
+model. The hybrid MMI-Chain model build by Kaldi [14] is
+regarded as one of the state-of-the-art ASR systems. The ﬁrst
+two tracks aim at making the traditional ASR system able to
+recognize Mandarin-English code-switching speech. E2E ASR
+is drawing increasing attention in recent years, and it seems to
+have more potential and possibility to solve CS question. Track
+3 was built for E2E systems to contest with each other.
+A series of instructions are designed to ensure an equitable
+comparison. In Section 3.4, the evaluation of code-switching
+recognition results is explained.
+3.1. Track1: Traditional ASR with identical N-gram LM
+Acoustic model in traditional ASR system is used to bind a
+speech frame to a certain unit through computing acoustic like-
+lihood. This track focus on AM behavior only.
+A Mandarin language model and a code-switching lan-
+guage model are trained separately by KenLM toolkit [15] and
+merged with SRILM toolkit [16]. The triple-gram in Mandarin
+training data occurs less than 10 times are pruned while no prun-
+ing was applied to uni-gram and bi-gram. The ﬁnal size of the
+merged arpa is 2G.
+Rules that participants should follow in track 1 is as below:
+1. The acoustic model should be a frame-level force-
+alignment model, and CTC model is prohibited.
+2. Data used for AM training is limited to TrainM an,
+TrainCS and Librispeech [17] 960 hours English speech
+data. Data augmentation methods are allowed.
+3. Multi-system fusion techniques including recognizer
+output voting error reduction (ROVER) [18] are prohib-
+ited.
+4. Decoding graph should be complied with G.fst gener-
+ated by the given arpa. Any kind of lattice rescoring is
+prohibited.
+3.2. Track2: Traditional ASR without LM limitation
+Language model also plays an important role in traditional
+ASR. It estimates the grammatical rationality of character or
+word sequences. In this track, any training data for LM and all
+kinds of techniques including but not limited to RNN LM , large
+scale LM rescoring are allowed, but AM still should be trained
+under the rule 1-3 of track 1.
+3.3. Track3: End-to-End ASR
+End-to-End ASR here refers to systems without frame-level
+forced-alignment, always modeling acoustic information and
+language information jointly. It is becoming an increasingly
+topical ﬁeld and various of E2E ASR systems are proposed.
+Encoder-Decoder based system LAS [7] and transformer [6]
+use global attention and multi-head self-attention to generate
+implicit alignment. RNN-transducer combines two RNNs into
+a sequence transduction system [19, 20].
+Including the models above, any E2E ASR system is al-
+lowed in track 3, and CTC model is also regarded as an E2E
+model. Rule 2-3 in track 1 are effective in track 3. Besides, as
+for systems need to model acoustic information and language
+information jointly, the text training data is limited to transcripts
+of permitted speech data.
+3.4. Results Submission and Evaluation Plan
+Competitors are supposed to submit their recognition results
+and system descriptions of each track they participated in.
+Recognition accuracy is the only target considered in the evalu-
+ation. Mixture error rate (MER) considers Mandarin characters
+and English words as the tokens in the edit distance calcula-
+tion. Errors of Chinese and English will be counted separately
+according to the language of the reference token.
+The error rate of the Chinese part and the English part in
+the ﬁnal publicity result is only for reference, ranking is based
+on MER only.
+4. Results and Discussion on Methods
+4.1. Track1
+35 teams submit their results of track 1, the top 10 best sys-
+tems is listed in Table 3, along with the their key features. The
+following part introduces the main outcomes in three aspects.
+4.1.1. Phone Sets
+Building a traditional ASR system starts with building a phone
+set. Among the 20 teams that introduced their phone sets build-
+ing methods, 11 teams use totally separate phone sets for Man-
+darin and English, 6 teams bind partial phones according to
+
+
+--- PAGE 3 ---
+Table 3: Top 10 of 35 submitted systems in track 1. The columns in the middle summarize the key features of systems, CER(%) for
+Chinese part error rate, WER(%) for English part error rate, and MER(%) for mixture. The right side of the table describe the error
+rate of Mandarin part, English part and total MER. Phone merging includes partial combining and totally binding of Chinese phones
+and English phones.
+ 
+Phoneme Merge 
+G2P for OOV 
+Data Augment 
+i-vector extract 
+Spec Augment 
+   
+Team NN Structure CH ER(%) EN ER(%) MER(%) 
+MobvoiASR CNN-TDNN ✔ ✔ ✔ ✔ ✔ 4.04 12.33 4.94 
+Qdreamer CNN-LSTM-TDNN ✔ ✔ ✔  ✔ 3.85 14.88 5.05 
+XNXYZ LSTM-TDNN  ✔ ✔  ✔ 4.05 15.43 5.28 
+SZSXW TDNN ✔ ✔    4.61 14.44 5.66 
+JRYY TDNN   ✔ ✔  4.60 15.06 5.74 
+VIVO ASR TDNN  ✔ ✔ ✔  4.50 16.63 5.81 
+I2R CNN-TDNN ✔   ✔  4.95 14.32 5.97 
+Paopao TDNN ✔ ✔ ✔ ✔ ✔ 5.22 14.14 6.19 
+SCUT-ASR CNN-TDNN ✔ ✔    5.43 15.99 6.57 
+Royalflush CNN-TDNN  ✔ ✔  ✔ 5.18 18.37 6.61 
+ 
+phonetics. 2 teams map all of the English phones to Chinese
+phones, above that, one team marked partial English words
+which appear frequently with Chinese phones.
+Concatenating a Chinese lexicon and an English lexicon is
+the most simple and commonly used method, and the merged
+phone sets cat be extracted from the lexicon directly. However,
+binding partial Chinese and an English phonemes is proved to
+obtain improvement by teams with higher ranking. The last
+method ‘map partial English words’ refers to marking the high
+frequency English words with Chinese phonemes, with the rest
+part of the lexicon still using the ﬁrst method. However, there
+is no detailed contrastive experiment results about phone sets
+reported.
+4.1.2. Feature Extraction and Data Augmentation
+Concatenating i-vectors feature to MFCC or Fbank feature
+brings 5%-7% relative improvement. Librispeech data is aban-
+doned by most teams as it raised error rate, even when using
+only a small part of it. This may because of the mismatch of na-
+tive English speaker and Chinese speaker. Speed augmentation
+can enhance the robustness of the model modestly, while vol-
+ume augmentation and reverberation simulation help little. This
+may because the training data and test data are collected in the
+environment with similar acoustic conditions. Spec-augment is
+a data augmentation method proposed by Google [21]. Several
+teams gain about 2% relative improvement using spec-augment
+layer in Kaldi Nnet3.
+4.1.3. Network Structure
+Kaldi chain model with lattice-free maximum mutual informa-
+tion (LF-MMI) [22] is used by all the teams, there are seldom
+differences among different systems. CNN or LSTM are used
+to combine with time-delay neural network (TDNN). The 1st
+team MobvoiASR used max-likelihood path to ﬁx the origi-
+nal loss function and gain 3% relative improvement. The 2nd
+place team Qdreamer use LF-MMI-SMBR (State-level Mini-
+mum Bayes Risk) and gain 9% relative MER reduction com-
+paring to original LF-MMI.
+Table 4: The top 10 teams in track 2, along with their key
+method used, MER(%) stands for mixture error rate. MERR
+are calculated based on their results in track 1. A negative
+MERR indicates that participants achieved a better LM than
+the 3-gram released in track 1.
+  
+Weight Tuning 
+Text Generation 
+Lattice Rescoring 
+ 
+Team MER(%) MERR(%) 
+MobvoiASR ✔  ✔ 4.72 − 4.5 
+Qdreamer ✔   5.64 + 11.7 
+JingRong ✔   5.80 + 1.0 
+Royalflush ✔ ✔ ✔ 5.88 − 11.0 
+VIVO ASR ✔ ✔ ✔ 5.91 − 1.7 
+I2R ✔   6.25 + 4.7 
+Aisg-xju ✔  ✔ 6.65 − 6.0 
+Xmuspeech ✔  ✔ 7.01 + 2.5 
+LKDMM ✔ ✔  8.57 − 11.2 
+MiniSpeech    8.95 − 1.1 
+ 
+4.2. Track2
+The recognition results of the top 10 systems are shown in Table
+4. The efforts teams made for track 2 are mainly about CS text
+generation, balancing Chinese and English text proportion, and
+RNN-LM rescoring.
+Spontaneous code-switching text data for LM training is al-
+ways scarce because of the randomness and casualness of CS
+
+
+--- PAGE 4 ---
+Table 5: Top 10 of submitted systems in track 3.
+ 
+Char + BPE 
+Transfer Learning 
+Data Augment 
+Language Model 
+Spec Augment 
+LID Multitask 
+ 
+Team Model CH ER(%) EN ER(%) MER(%) 
+WYHZ Transformer ✔  ✔  ✔ ✔ 4.33 18.95 5.91 
+SJTU SL Transformer ✔ ✔ ✔  ✔ ✔ 6.93 24.35 8.82 
+Royalflush Transformer ✔  ✔  ✔ ✔ 7.49 21.40 9.00 
+Code-switcher LAS ✔ ✔  ✔ ✔  7.38 25.69 9.37 
+ZFZ Transformer ✔  ✔  ✔  8.49 24.56 10.24 
+Qdreamer CLDNN+CTC  ✔ ✔ ✔ ✔  8.23 33.32 10.90 
+VIVO ASR Transformer   ✔    9.05 32.21 11.57 
+UVoice BLSTM+CTC ✔   ✔ ✔  8.94 41.46 12.48 
+xmuspeech Joint-CTC Attention   ✔    9.59 37.20 12.59 
+Aisg-xju Transformer ✔   ✔ ✔  10.44 31.60 12.74 
+ 
+phenomenon. Therefore, it’s necessary to expand the text data.
+The parallel language pair in machine translation is widely used
+in ASR to generate CS transcripts. Besides, text generation
+based on pointer generator [23] is used by team Royalﬂush,
+but this method is limited by the scale of CS text and only
+a small amount of available data is generated. As reported, a
+well-trained RNN-LM using external CS data can yield 2%-4%
+recognition improvement.
+4.3. Track3
+In E2E track, 29 teams submit their results, the top 10 teams’
+results and key features are described in Table 5. The outcomes
+of this track are mainly about modeling units, network structure,
+as well as taking language identiﬁcation into consideration.
+4.3.1. Modeling Units
+The E2E ASR systems use sequence-to-sequence model to map
+the speech frames to the character sequence. In Chinese ASR,
+character is commonly used to be the modeling units directly as
+the amount of Chinese characters is around 6k. But modeling
+words in English directly is difﬁcult because of the large amount
+and the sparsity of low frequency words. So in the challenge,
+Chinese character and English word piece [24] is mostly used.
+Its advantages mainly come from two aspects: balancing the
+granularity of Chinese and English modeling units and solving
+OOV problem with limited English training data. The number
+of English word pieces that teams used varied from 1k to 3k.
+Except for char + bpe, there are also teams using syllable for
+Chinese and letter for English.
+4.3.2. Network and Language Modeling
+The winner of track 3 went to a Transformer model [10] trained
+by ESPnet [25], using multi-task learning to guide the decoder
+to distinguish Chinese and English characters (as reported, the
+language distinguishing CE loss optimized at decoder outper-
+formed it at encoder). Label smoothing, averaging checkpoints
+and spec-augment all yield recognition improvements. Data
+augmentation performs almost same as in track 1. Transfer
+learning in the table refers to all kinds of different languages
+pre-training and ﬁne-tuning strategies.
+4.3.3. Language Modeling
+As for language information modeling, 4 of the 10 teams in
+Table 5 use language model for rescoring or fusion with AM.
+Aisg-xju’s and Royalﬂush’s language models are RNN-LMs
+used for shallow fusion. UV oive’s language model is a 4-gram
+LM used in CTC preﬁx beam search. Qdreamer uses a 3-gram
+LM as ﬁrst pass and an RNN-LM for rescoring.
+5. Conclusions
+In the ASRU 2019 code-switching automatic speech recogni-
+tion challenge, participants used 500 hours Mandarin speech
+data and 200 hours intra-sentencial CS data to build ASR sys-
+tems with recognition ability for Mandarin and English within
+a single utterance. Most teams achieve 5% Chinese part error
+rate and English error rate under 20% with DNN-HMM based
+models. The E2E models haven’t outperformed the traditional
+model yet. It is clear that the systems tend to have higher recog-
+nition accuracy for Chinese part in the utterance, the reason may
+come from the imbalance of the data in two languages, which
+brings difﬁculty for LM training. The grammar of skipping be-
+tween English words is completely invalid. According to the re-
+sults of the three tracks aforementioned, traditional ASR trained
+by Kaldi chain model outperformed the E2E models, but the
+gap is quickly narrowing. The result has highlighted that the
+detail of pronunciation lexicon and neural network effect a lot.
+In track 2, text generation is proved to be the most effective way
+to augment the language model, both word substitution accord-
+ing to grammatical rules and generative neural network help in
+data expansion. It is worth noting that RNN-LM did not re-
+place N-gram LM but complemented it. As to E2E models,
+it turns out that attention based models performed more com-
+petitive and language identiﬁcation help the model distinguish
+languages. Besides, spec-augment is proved a robust method of
+data augmentation with obvious performance gain.
+In this challenge, however, only recognition accuracy is
+considered in the evaluation. In the future, higher and more
+comprehensive requirements will be put forward, like streaming
+ASR system and ASR under complex acoustic environments.
+
+
+--- PAGE 5 ---
+6. References
+[1] P. Auer, Code-switching in conversation: Language, interaction
+and identity. Routledge, 2013.
+[2] B. Li, Y . Zhang, T. Sainath, Y . Wu, and W. Chan, “Bytes are all
+you need: End-to-end multilingual speech recognition and synthe-
+sis with bytes,” in ICASSP 2019-2019 IEEE International Con-
+ference on Acoustics, Speech and Signal Processing (ICASSP) .
+IEEE, 2019, pp. 5621–5625.
+[3] H. Lin, L. Deng, D. Yu, Y .-f. Gong, A. Acero, and C.-H. Lee, “A
+study on multilingual acoustic modeling for large vocabulary asr,”
+in 2009 IEEE International Conference on Acoustics, Speech and
+Signal Processing. IEEE, 2009, pp. 4333–4336.
+[4] S. Tong, P. N. Garner, and H. Bourlard, “An investigation of deep
+neural networks for multilingual speech recognition training and
+adaptation,” inProc. of INTERSPEECH, 2017.
+[5] A. Ghoshal, P. Swietojanski, and S. Renals, “Multilingual training
+of deep neural networks,” in2013 IEEE International Conference
+on Acoustics, Speech and Signal Processing . IEEE, 2013, pp.
+7319–7323.
+[6] A. Vaswani, N. Shazeer, N. Parmar, J. Uszkoreit, L. Jones, A. N.
+Gomez, Ł. Kaiser, and I. Polosukhin, “Attention is all you need,”
+in Advances in neural information processing systems , 2017, pp.
+5998–6008.
+[7] W. Chan, N. Jaitly, Q. Le, and O. Vinyals, “Listen, attend
+and spell: A neural network for large vocabulary conversational
+speech recognition,” in 2016 IEEE International Conference on
+Acoustics, Speech and Signal Processing (ICASSP). IEEE, 2016,
+pp. 4960–4964.
+[8] T. Hori, S. Watanabe, Y . Zhang, and W. Chan, “Advances in joint
+ctc-attention based end-to-end speech recognition with a deep cnn
+encoder and rnn-lm,”arXiv preprint arXiv:1706.02737, 2017.
+[9] S. Watanabe, T. Hori, S. Kim, J. R. Hershey, and T. Hayashi, “Hy-
+brid ctc/attention architecture for end-to-end speech recognition,”
+IEEE Journal of Selected Topics in Signal Processing , vol. 11,
+no. 8, pp. 1240–1253, 2017.
+[10] H. Seki, S. Watanabe, T. Hori, J. Le Roux, and J. R. Hershey,
+“An end-to-end language-tracking speech recognizer for mixed-
+language speech,” in 2018 IEEE International Conference on
+Acoustics, Speech and Signal Processing (ICASSP). IEEE, 2018,
+pp. 4919–4923.
+[11] S. Zhang, Y . Liu, M. Lei, B. Ma, and L. Xie, “Towards
+language-universal mandarin-english speech recognition,” Proc.
+Interspeech 2019, pp. 2170–2174, 2019.
+[12] K. Li, J. Li, G. Ye, R. Zhao, and Y . Gong, “Towards code-
+switching asr for end-to-end ctc models,” in ICASSP 2019-2019
+IEEE International Conference on Acoustics, Speech and Signal
+Processing (ICASSP). IEEE, 2019, pp. 6076–6080.
+[13] D.-C. Lyu, T.-P. Tan, E. S. Chng, and H. Li, “Seame: a mandarin-
+english code-switching speech corpus in south-east asia,” in
+Eleventh Annual Conference of the International Speech Commu-
+nication Association, 2010.
+[14] D. Povey, A. Ghoshal, G. Boulianne, L. Burget, O. Glembek,
+N. Goel, M. Hannemann, P. Motlicek, Y . Qian, P. Schwarzet al.,
+“The kaldi speech recognition toolkit,” in IEEE 2011 workshop
+on automatic speech recognition and understanding , no. CONF.
+IEEE Signal Processing Society, 2011.
+[15] K. Heaﬁeld, “Kenlm: Faster and smaller language model queries,”
+in Proceedings of the sixth workshop on statistical machine trans-
+lation. Association for Computational Linguistics, 2011, pp.
+187–197.
+[16] A. Stolcke, “Srilm-an extensible language modeling toolkit,” in
+Seventh international conference on spoken language processing,
+2002.
+[17] V . Panayotov, G. Chen, D. Povey, and S. Khudanpur, “Lib-
+rispeech: an asr corpus based on public domain audio books,”
+in 2015 IEEE International Conference on Acoustics, Speech and
+Signal Processing (ICASSP). IEEE, 2015, pp. 5206–5210.
+[18] J. G. Fiscus, “A post-processing system to yield reduced word er-
+ror rates: Recognizer output voting error reduction (rover),” in
+1997 IEEE Workshop on Automatic Speech Recognition and Un-
+derstanding Proceedings. IEEE, 1997, pp. 347–354.
+[19] A. Graves, “Sequence transduction with recurrent neural net-
+works,”arXiv preprint arXiv:1211.3711, 2012.
+[20] N. Boulanger-Lewandowski, Y . Bengio, and P. Vincent, “High-
+dimensional sequence transduction,” in 2013 IEEE International
+Conference on Acoustics, Speech and Signal Processing. IEEE,
+2013, pp. 3178–3182.
+[21] D. S. Park, W. Chan, Y . Zhang, C.-C. Chiu, B. Zoph, E. D.
+Cubuk, and Q. V . Le, “Specaugment: A simple data augmen-
+tation method for automatic speech recognition,” arXiv preprint
+arXiv:1904.08779, 2019.
+[22] D. Povey, V . Peddinti, D. Galvez, P. Ghahremani, and S. Khudan-
+pur, “Purely sequence-trained neural networks for asr based on
+lattice-free mmi,” inInterspeech 2016, 2016.
+[23] A. See, P. J. Liu, and C. D. Manning, “Get to the point:
+Summarization with pointer-generator networks,” arXiv preprint
+arXiv:1704.04368, 2017.
+[24] C.-C. Chiu, T. N. Sainath, Y . Wu, R. Prabhavalkar, P. Nguyen,
+Z. Chen, A. Kannan, R. J. Weiss, K. Rao, E. Goninaet al., “State-
+of-the-art speech recognition with sequence-to-sequence models,”
+in 2018 IEEE International Conference on Acoustics, Speech and
+Signal Processing (ICASSP). IEEE, 2018, pp. 4774–4778.
+[25] S. Watanabe, T. Hori, S. Karita, T. Hayashi, J. Nishitoba, Y . Unno,
+N. E. Y . Soplin, J. Heymann, M. Wiesner, N. Chen et al. ,
+“Espnet: End-to-end speech processing toolkit,” arXiv preprint
+arXiv:1804.00015, 2018.
